@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10141b">
+<title>Chess Clock</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10141b;color:#fff;font-family:Arial,"Noto Sans KR",sans-serif;touch-action:manipulation}
+body{display:flex;align-items:center;justify-content:center}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#app{width:100vw;height:100dvh;display:flex;flex-direction:column;background:#10141b}
+.player{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;background:#202733;border:1px solid #343d4a;transition:.12s}
+.player.active{background:#30465d}
+.player.low{background:#5a302d}
+.player.timeout{background:#24171a}
+.player.inactive{opacity:.88}
+.player.top{transform:rotate(180deg)}
+.name{font-size:clamp(16px,3vw,25px);font-weight:700;letter-spacing:.05em;margin-bottom:5px}
+.time{font-variant-numeric:tabular-nums;font-size:clamp(64px,15vw,145px);font-weight:800;line-height:1;letter-spacing:.02em}
+.status{height:25px;margin-top:10px;font-size:13px;color:#c6ced9}
+.tap{position:absolute;inset:0;z-index:1;background:transparent}
+.center{height:78px;flex:0 0 78px;display:flex;align-items:center;justify-content:center;gap:10px;background:#11161e;border-top:1px solid #343d4a;border-bottom:1px solid #343d4a;z-index:5}
+.ctrl{height:48px;min-width:75px;padding:0 15px;border-radius:12px;background:#2a3340;font-weight:700}
+.ctrl.primary{background:#e9edf2;color:#10141b}
+.ctrl:active{transform:scale(.97)}
+#setup{position:fixed;inset:0;background:rgba(10,13,18,.94);z-index:20;display:flex;align-items:center;justify-content:center;padding:18px}
+.panel{width:min(520px,100%);background:#1b222c;border:1px solid #3b4654;border-radius:20px;padding:22px;box-shadow:0 20px 60px #0008}
+h1{margin:0 0 16px;font-size:25px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:13px;color:#aeb8c6}
+input,select{width:100%;margin-top:6px;height:45px;border-radius:10px;border:1px solid #455162;background:#11161e;color:#fff;padding:0 12px;font-size:16px}
+.row{display:flex;gap:10px;margin-top:12px}
+.row>*{flex:1}
+.preset{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
+.preset button{padding:11px 4px;border-radius:9px;background:#2a3340;font-size:13px}
+.preset button.selected{background:#e9edf2;color:#111}
+.start{width:100%;height:52px;margin-top:18px;border-radius:12px;background:#e9edf2;color:#111;font-weight:800;font-size:17px}
+.hint{font-size:12px;line-height:1.5;color:#8f9baa;margin-top:13px}
+#result{position:fixed;inset:0;z-index:30;background:#10141bee;display:none;align-items:center;justify-content:center;text-align:center}
+.resultbox{padding:28px}
+.resulttitle{font-size:42px;font-weight:800;margin-bottom:10px}
+.resultsub{color:#aeb8c6;margin-bottom:20px}
+@media (orientation:landscape){
+ #app{flex-direction:row}
+ .player{height:100%;width:calc((100% - 78px)/2)}
+ .player.top{transform:rotate(180deg)}
+ .center{height:100%;width:78px;flex:0 0 78px;flex-direction:column;border-top:0;border-bottom:0;border-left:1px solid #343d4a;border-right:1px solid #343d4a}
+ .ctrl{min-width:58px;width:58px;padding:0;font-size:12px}
+ .time{font-size:clamp(55px,9vw,120px)}
+}
+@media (max-width:650px) and (orientation:portrait){
+ .time{font-size:clamp(55px,17vw,90px)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="p2" class="player top inactive">
+    <div class="name" id="name2">선수 2</div>
+    <div class="time" id="time2">05:00</div>
+    <div class="status" id="status2">대기</div>
+    <button class="tap" id="tap2" aria-label="선수 2 버튼"></button>
+  </section>
+
+  <div class="center">
+    <button class="ctrl" id="pause">일시정지</button>
+    <button class="ctrl" id="reset">리셋</button>
+    <button class="ctrl" id="settings">설정</button>
+  </div>
+
+  <section id="p1" class="player active">
+    <div class="name" id="name1">선수 1</div>
+    <div class="time" id="time1">05:00</div>
+    <div class="status" id="status1">선수 1 차례</div>
+    <button class="tap" id="tap1" aria-label="선수 1 버튼"></button>
+  </section>
+</div>
+
+<div id="setup">
+  <div class="panel">
+    <h1>♟ 체스 시계 설정</h1>
+    <div class="grid">
+      <label>선수 1 이름<input id="inputName1" value="선수 1" maxlength="12"></label>
+      <label>선수 2 이름<input id="inputName2" value="선수 2" maxlength="12"></label>
+    </div>
+    <div class="row">
+      <label>기본 시간
+        <select id="minutes">
+          <option value="1">1분</option><option value="3">3분</option>
+          <option value="5" selected>5분</option><option value="10">10분</option>
+          <option value="15">15분</option><option value="30">30분</option>
+        </select>
+      </label>
+      <label>수당 추가 시간
+        <select id="increment">
+          <option value="0" selected>+0초</option><option value="2">+2초</option>
+          <option value="3">+3초</option><option value="5">+5초</option>
+          <option value="10">+10초</option>
+        </select>
+      </label>
+    </div>
+    <div class="preset">
+      <button data-m="3" data-i="0">3+0</button>
+      <button data-m="5" data-i="0" class="selected">5+0</button>
+      <button data-m="5" data-i="3">5+3</button>
+      <button data-m="10" data-i="5">10+5</button>
+    </div>
+    <button class="start" id="start">시작</button>
+    <div class="hint">처음에는 선수 1 시계가 작동합니다. 수를 둔 뒤 자기 쪽 화면을 누르면 자기 시계가 멈추고 상대 시계가 시작됩니다. 화면은 가로 모드에서 서로 마주 보도록 자동 회전됩니다.</div>
+  </div>
+</div>
+
+<div id="result">
+  <div class="resultbox">
+    <div class="resulttitle" id="resultTitle">TIME OUT</div>
+    <div class="resultsub" id="resultSub"></div>
+    <button class="start" id="resultReset">새 게임</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let totalMs=300000, increment=0, t=[300000,300000], active=0;
+  let running=false, paused=false, last=0, raf=0, gameOver=false;
+
+  function fmt(ms){
+    ms=Math.max(0,Math.ceil(ms/1000));
+    const m=Math.floor(ms/60), s=ms%60;
+    return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  }
+  function render(){
+    $('time1').textContent=fmt(t[0]); $('time2').textContent=fmt(t[1]);
+    ['1','2'].forEach((n,i)=>{
+      const p=$('p'+n);
+      p.classList.toggle('active',running && !paused && active===i);
+      p.classList.toggle('inactive',!(running && !paused && active===i));
+      p.classList.toggle('low',t[i]<=30000 && t[i]>0);
+      p.classList.toggle('timeout',t[i]<=0);
+      $('status'+n).textContent =
+        gameOver ? (t[i]<=0?'시간 종료':'게임 종료') :
+        paused ? '일시정지' :
+        !running ? '대기' :
+        active===i ? '▶ 현재 차례' : '대기';
+    });
+    $('pause').textContent=paused?'계속':'일시정지';
+  }
+  function loop(ts){
+    if(!running || paused || gameOver) return;
+    if(!last) last=ts;
+    const d=ts-last; last=ts; t[active]-=d;
+    if(t[active]<=0){ t[active]=0; running=false; gameOver=true; finish(active); }
+    render();
+    if(running) raf=requestAnimationFrame(loop);
+  }
+  function startClock(){
+    if(gameOver) return;
+    running=true; paused=false; last=performance.now();
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(loop); render();
+  }
+  function tap(i){
+    if(gameOver) return;
+    if(!running){ if(i!==0 && i!==1)return; startClock(); return; }
+    if(paused || active!==i) return;
+    // Stop current player's clock, then add increment and start opponent.
+    t[i]+=increment*1000;
+    active=1-i; last=performance.now(); render();
+    beep(720);
+  }
+  function beep(freq=700){
+    try{
+      const C=window.AudioContext||window.webkitAudioContext;
+      if(!C)return;
+      const c=new C(),o=c.createOscillator(),g=c.createGain();
+      o.frequency.value=freq; g.gain.setValueAtTime(.05,c.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.12);
+      o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.12);
+    }catch(e){}
+    if(navigator.vibrate) navigator.vibrate(35);
+  }
+  function finish(i){
+    beep(220); beep(180);
+    $('resultTitle').textContent='TIME OUT';
+    $('resultSub').textContent=$('name'+(i+1)).textContent+'의 시간이 끝났습니다.';
+    $('result').style.display='flex';
+  }
+  function reset(){
+    cancelAnimationFrame(raf); totalMs=+($('minutes').value)*60000;
+    increment=+($('increment').value); t=[totalMs,totalMs]; active=0;
+    running=false;paused=false;gameOver=false;last=0;$('result').style.display='none';render();
+  }
+  function openSetup(){
+    cancelAnimationFrame(raf); $('setup').style.display='flex';
+    $('result').style.display='none'; running=false; paused=false; gameOver=false; render();
+  }
+
+  $('tap1').addEventListener('pointerdown',e=>{e.preventDefault();tap(0)});
+  $('tap2').addEventListener('pointerdown',e=>{e.preventDefault();tap(1)});
+  $('pause').onclick=()=>{
+    if(!running && !paused)return;
+    if(paused){paused=false;last=performance.now();raf=requestAnimationFrame(loop)}
+    else {paused=true;cancelAnimationFrame(raf)}
+    render();
+  };
+  $('reset').onclick=reset;
+  $('settings').onclick=openSetup;
+  $('resultReset').onclick=openSetup;
+  $('start').onclick=()=>{
+    $('name1').textContent=$('inputName1').value.trim()||'선수 1';
+    $('name2').textContent=$('inputName2').value.trim()||'선수 2';
+    reset();$('setup').style.display='none';startClock();
+  };
+  document.querySelectorAll('.preset button').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('.preset button').forEach(x=>x.classList.remove('selected'));
+    b.classList.add('selected');$('minutes').value=b.dataset.m;$('increment').value=b.dataset.i;
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.code==='Space'){e.preventDefault();tap(active)}
+    if(e.key==='p'||e.key==='P')$('pause').click();
+    if(e.key==='r'||e.key==='R')$('reset').click();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
